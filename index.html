@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slow Burger Catch: Professional Edition</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; background: #000; font-family: 'Comic Sans MS', cursive, sans-serif; }
+        #video-hidden { display: none; }
+        #game-canvas { display: block; width: 100vw; height: 100vh; }
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: flex; flex-direction: column; align-items: center;
+        }
+        #question-container {
+            margin-top: 20px; background: rgba(0, 0, 0, 0.85);
+            padding: 25px 50px; border-radius: 30px; border: 5px solid #f1c40f;
+            text-align: center; max-width: 85%; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #question-text { color: white; font-size: 38px; font-weight: bold; margin: 0; }
+        #stats {
+            position: absolute; top: 25px; left: 25px;
+            color: white; font-size: 28px; background: rgba(0,0,0,0.7); padding: 12px 25px; border-radius: 15px;
+        }
+        #lives { position: absolute; top: 25px; right: 25px; font-size: 40px; }
+        #loading {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: white; font-size: 24px; text-align: center; z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loading">✨ READY? <br> LET'S START! 🍔</div>
+    
+    <video id="video-hidden" autoplay playsinline></video>
+    <canvas id="game-canvas"></canvas>
+
+    <div id="ui-layer">
+        <div id="stats">Score: <span id="score-val">0</span> | <span id="progress-val">1/15</span></div>
+        <div id="lives">❤️❤️❤️❤️❤️</div>
+        <div id="question-container">
+            <p id="question-text">Загрузка...</p>
+        </div>
+    </div>
+
+<script>
+    const video = document.getElementById('video-hidden');
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score-val');
+    const progressEl = document.getElementById('progress-val');
+    const livesEl = document.getElementById('lives');
+    const questionEl = document.getElementById('question-text');
+
+    let score = 0;
+    let lives = 5;
+    let currentTaskIndex = 0;
+    let activeBurgers = [];
+    let gameActive = false;
+    let facePoint = { x: 0, y: 0 };
+    let segmentationResults = null;
+
+    const bgOverlay = new Image();
+    bgOverlay.src = "https://i.postimg.cc/9f337kHT/Dizajn-bez-nazvania-6.png";
+
+    const burgerSrcs = [
+        "https://i.postimg.cc/zfPxhbhB/1.png", "https://i.postimg.cc/Ls0xPYP4/2.png",
+        "https://i.postimg.cc/PqFSDpDT/3.png", "https://i.postimg.cc/bvFmnDtV/4.png",
+        "https://i.postimg.cc/DzYxGJXY/5.png", "https://i.postimg.cc/VNN75BdT/6.png",
+        "https://i.postimg.cc/wBbwNymf/7.png"
+    ];
+    const burgerImages = burgerSrcs.map(src => {
+        const img = new Image(); img.src = src; return img;
+    });
+
+    const questionPool = [
+        { q: "I ___ a red ball", a: "have got" }, { q: "She ___ a cat", a: "has got" },
+        { q: "They ___ a big house", a: "have got" }, { q: "He ___ a blue bike", a: "has got" },
+        { q: "We ___ many friends", a: "have got" }, { q: "It ___ a long tail", a: "has got" },
+        { q: "You ___ a nice smile", a: "have got" }, { q: "Tom ___ a green frog", a: "has got" },
+        { q: "The kids ___ ice cream", a: "have got" }, { q: "The dog ___ a bone", a: "has got" },
+        { q: "My sister ___ a doll", a: "has got" }, { q: "The birds ___ wings", a: "have got" },
+        { q: "Pizza ___ cheese", a: "has got" }, { q: "Elephants ___ big ears", a: "have got" },
+        { q: "Mary ___ a yellow hat", a: "has got" }, { q: "I ___ two brothers", a: "have got" },
+        { q: "A car ___ four wheels", a: "has got" }, { q: "Fish ___ no legs", a: "have got" },
+        { q: "My dad ___ a car", a: "has got" }, { q: "We ___ no school today", a: "have got" },
+        { q: "A rabbit ___ long ears", a: "has got" }, { q: "The baby ___ no teeth", a: "has got" },
+        { q: "They ___ a funny dog", a: "have got" }, { q: "She ___ pink shoes", a: "has got" },
+        { q: "Monkeys ___ bananas", a: "have got" }, { q: "He ___ a red apple", a: "has got" },
+        { q: "You ___ a big bag", a: "have got" }, { q: "The tree ___ green leaves", a: "has got" },
+        { q: "I ___ a secret", a: "have got" }, { q: "My mom ___ a flower", a: "has got" },
+        { q: "Spiders ___ eight legs", a: "have got" }, { q: "An orange ___ vitamins", a: "has got" },
+        { q: "The boys ___ a football", a: "have got" }, { q: "This room ___ a window", a: "has got" },
+        { q: "We ___ a teacher", a: "have got" }, { q: "The cat ___ white paws", a: "has got" },
+        { q: "I ___ ten fingers", a: "have got" }, { q: "Summer ___ hot days", a: "has got" },
+        { q: "Giraffes ___ long necks", a: "have got" }, { q: "A book ___ pages", a: "has got" },
+        { q: "They ___ a new game", a: "have got" }, { q: "The pirate ___ a map", a: "has got" },
+        { q: "He ___ a cold", a: "has got" }, { q: "Birds ___ a nest", a: "have got" },
+        { q: "My friend ___ a robot", a: "has got" }, { q: "You ___ a phone", a: "have got" },
+        { q: "She ___ a brother", a: "has got" }, { q: "The park ___ a slide", a: "has got" },
+        { q: "I ___ a question", a: "have got" }, { q: "We ___ a big TV", a: "have got" }
+    ];
+
+    let sessionTasks = [];
+
+    function initGame() {
+        sessionTasks = [...questionPool].sort(() => 0.5 - Math.random()).slice(0, 15);
+        currentTaskIndex = 0; score = 0; lives = 5;
+        activeBurgers = [];
+        updateUI(); nextTask();
+        gameActive = true;
+        document.getElementById('loading').style.display = 'none';
+    }
+
+    function updateUI() {
+        scoreEl.innerText = score;
+        progressEl.innerText = `${currentTaskIndex + 1}/15`;
+        livesEl.innerText = "❤️".repeat(lives);
+    }
+
+    function nextTask() {
+        if (currentTaskIndex >= 15) { endGame(true); return; }
+        questionEl.innerText = sessionTasks[currentTaskIndex].q.replace("___", "______");
+        spawnBurgers();
+    }
+
+    function spawnBurgers() {
+        activeBurgers = [];
+        const correct = sessionTasks[currentTaskIndex].a;
+        const wrong = correct === "have got" ? "has got" : "have got";
+        const types = [correct, wrong, wrong].sort(() => 0.5 - Math.random());
+        
+        types.forEach((type, i) => {
+            activeBurgers.push({
+                x: (canvas.width / 4) * (i + 1),
+                y: -200 - (Math.random() * 400),
+                speed: 1.5 + Math.random() * 1.0, // МЕДЛЕННАЯ СКОРОСТЬ
+                type: type,
+                img: burgerImages[Math.floor(Math.random() * burgerImages.length)],
+                size: 200 // ЕЩЕ БОЛЬШЕ РАЗМЕР
+            });
+        });
+    }
+
+    const selfieSegmentation = new SelfieSegmentation({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+    });
+    selfieSegmentation.setOptions({ modelSelection: 1 });
+    selfieSegmentation.onResults(results => { segmentationResults = results; });
+
+    const faceMesh = new FaceMesh({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+    });
+    faceMesh.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+
+    faceMesh.onResults(results => {
+        ctx.save();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 1. Отрисовка фона
+        ctx.drawImage(bgOverlay, 0, 0, canvas.width, canvas.height);
+
+        // 2. Отрисовка человека с вырезанием фона
+        if (segmentationResults) {
+            ctx.save();
+            ctx.scale(-1, 1);
+            ctx.translate(-canvas.width, 0);
+            
+            // Временный холст для маски
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            const tCtx = tempCanvas.getContext('2d');
+            
+            tCtx.drawImage(segmentationResults.segmentationMask, 0, 0, canvas.width, canvas.height);
+            tCtx.globalCompositeOperation = 'source-in';
+            tCtx.drawImage(segmentationResults.image, 0, 0, canvas.width, canvas.height);
+            
+            ctx.drawImage(tempCanvas, 0, 0);
+            ctx.restore();
+        }
+
+        // 3. Лицо
+        if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+            const landmarks = results.multiFaceLandmarks[0];
+            const mouthTop = landmarks[13];
+            const mouthBottom = landmarks[14];
+            facePoint.x = (1 - (mouthTop.x + mouthBottom.x) / 2) * canvas.width;
+            facePoint.y = ((mouthTop.y + mouthBottom.y) / 2) * canvas.height;
+
+            ctx.beginPath();
+            ctx.arc(facePoint.x, facePoint.y, 25, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(241, 196, 15, 0.9)";
+            ctx.lineWidth = 5;
+            ctx.stroke();
+        }
+
+        if (gameActive) updateGame();
+        ctx.restore();
+    });
+
+    function updateGame() {
+        for (let i = activeBurgers.length - 1; i >= 0; i--) {
+            let b = activeBurgers[i];
+            b.y += b.speed;
+
+            ctx.drawImage(b.img, b.x - b.size/2, b.y - b.size/2, b.size, b.size);
+            
+            ctx.fillStyle = "white";
+            ctx.strokeStyle = "black";
+            ctx.lineWidth = 5;
+            ctx.font = "bold 32px Arial";
+            ctx.textAlign = "center";
+            ctx.strokeText(b.type, b.x, b.y + 12);
+            ctx.fillText(b.type, b.x, b.y + 12);
+
+            const dist = Math.sqrt((b.x - facePoint.x)**2 + (b.y - facePoint.y)**2);
+            if (dist < 90) {
+                if (b.type === sessionTasks[currentTaskIndex].a) {
+                    score += 10; currentTaskIndex++; nextTask();
+                } else {
+                    loseLife();
+                }
+                return;
+            }
+
+            if (b.y > canvas.height + 200) {
+                if (b.type === sessionTasks[currentTaskIndex].a) loseLife();
+                else {
+                    activeBurgers.splice(i, 1);
+                    if (activeBurgers.length === 0) spawnBurgers();
+                }
+            }
+        }
+    }
+
+    function loseLife() {
+        lives--; updateUI();
+        if (lives <= 0) endGame(false);
+        else spawnBurgers();
+    }
+
+    function endGame(win) {
+        gameActive = false;
+        alert(win ? `EXCELLENT JOB! 🎉 Score: ${score}` : `TRY AGAIN! 🍔 Score: ${score}`);
+        location.reload();
+    }
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    const camera = new Camera(video, {
+        onFrame: async () => {
+            await selfieSegmentation.send({image: video});
+            await faceMesh.send({image: video});
+        },
+        width: 1280, height: 720
+    });
+    
+    bgOverlay.onload = () => camera.start().then(initGame);
+</script>
+</body>
+</html>
