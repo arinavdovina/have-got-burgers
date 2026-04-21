@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Slow Burger Catch: Professional Edition</title>
+    <title>Burger Catch: Speed Update</title>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
@@ -34,14 +34,14 @@
 </head>
 <body>
 
-    <div id="loading">✨ READY? <br> LET'S START! 🍔</div>
+    <div id="loading">🚀 Ускоряем доставку бургеров... <br>Готовься ловить! 🍔</div>
     
     <video id="video-hidden" autoplay playsinline></video>
     <canvas id="game-canvas"></canvas>
 
     <div id="ui-layer">
-        <div id="stats">Score: <span id="score-val">0</span> | <span id="progress-val">1/15</span></div>
-        <div id="lives">❤️❤️❤️❤️❤️</div>
+        <div id="stats">Score: <span id="score-val">0</span></div>
+        <div id="lives">❤️❤️❤️</div>
         <div id="question-container">
             <p id="question-text">Загрузка...</p>
         </div>
@@ -51,13 +51,12 @@
     const video = document.getElementById('video-hidden');
     const canvas = document.getElementById('game-canvas');
     const ctx = canvas.getContext('2d');
-    const scoreEl = document.getElementById('score-val');
-    const progressEl = document.getElementById('progress-val');
+    const scoreVal = document.getElementById('score-val');
     const livesEl = document.getElementById('lives');
     const questionEl = document.getElementById('question-text');
 
     let score = 0;
-    let lives = 5;
+    let lives = 3;
     let currentTaskIndex = 0;
     let activeBurgers = [];
     let gameActive = false;
@@ -109,7 +108,7 @@
 
     function initGame() {
         sessionTasks = [...questionPool].sort(() => 0.5 - Math.random()).slice(0, 15);
-        currentTaskIndex = 0; score = 0; lives = 5;
+        currentTaskIndex = 0; score = 0; lives = 3;
         activeBurgers = [];
         updateUI(); nextTask();
         gameActive = true;
@@ -117,8 +116,7 @@
     }
 
     function updateUI() {
-        scoreEl.innerText = score;
-        progressEl.innerText = `${currentTaskIndex + 1}/15`;
+        scoreVal.textContent = score; // Прямое обновление текста баллов
         livesEl.innerText = "❤️".repeat(lives);
     }
 
@@ -138,10 +136,10 @@
             activeBurgers.push({
                 x: (canvas.width / 4) * (i + 1),
                 y: -200 - (Math.random() * 400),
-                speed: 1.5 + Math.random() * 1.0, // МЕДЛЕННАЯ СКОРОСТЬ
+                speed: 2.2 + Math.random() * 1.3, // СКОРОСТЬ ЧУТЬ ВЫШЕ
                 type: type,
                 img: burgerImages[Math.floor(Math.random() * burgerImages.length)],
-                size: 200 // ЕЩЕ БОЛЬШЕ РАЗМЕР
+                size: 200
             });
         });
     }
@@ -160,17 +158,13 @@
     faceMesh.onResults(results => {
         ctx.save();
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        // 1. Отрисовка фона
         ctx.drawImage(bgOverlay, 0, 0, canvas.width, canvas.height);
 
-        // 2. Отрисовка человека с вырезанием фона
         if (segmentationResults) {
             ctx.save();
             ctx.scale(-1, 1);
             ctx.translate(-canvas.width, 0);
             
-            // Временный холст для маски
             const tempCanvas = document.createElement('canvas');
             tempCanvas.width = canvas.width;
             tempCanvas.height = canvas.height;
@@ -184,7 +178,6 @@
             ctx.restore();
         }
 
-        // 3. Лицо
         if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
             const landmarks = results.multiFaceLandmarks[0];
             const mouthTop = landmarks[13];
@@ -221,7 +214,10 @@
             const dist = Math.sqrt((b.x - facePoint.x)**2 + (b.y - facePoint.y)**2);
             if (dist < 90) {
                 if (b.type === sessionTasks[currentTaskIndex].a) {
-                    score += 10; currentTaskIndex++; nextTask();
+                    score += 10; 
+                    currentTaskIndex++; 
+                    updateUI(); // Обновляем баллы в UI сразу
+                    nextTask();
                 } else {
                     loseLife();
                 }
@@ -229,8 +225,9 @@
             }
 
             if (b.y > canvas.height + 200) {
-                if (b.type === sessionTasks[currentTaskIndex].a) loseLife();
-                else {
+                if (b.type === sessionTasks[currentTaskIndex].a) {
+                    loseLife();
+                } else {
                     activeBurgers.splice(i, 1);
                     if (activeBurgers.length === 0) spawnBurgers();
                 }
@@ -239,14 +236,18 @@
     }
 
     function loseLife() {
-        lives--; updateUI();
-        if (lives <= 0) endGame(false);
-        else spawnBurgers();
+        lives--; 
+        updateUI();
+        if (lives <= 0) {
+            endGame(false);
+        } else {
+            spawnBurgers();
+        }
     }
 
     function endGame(win) {
         gameActive = false;
-        alert(win ? `EXCELLENT JOB! 🎉 Score: ${score}` : `TRY AGAIN! 🍔 Score: ${score}`);
+        alert(win ? `GREAT! Final Score: ${score}` : `GAME OVER. Final Score: ${score}`);
         location.reload();
     }
 
