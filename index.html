@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Burger Catch: Speed Update</title>
+    <title>Burger Catch: 15 of 30 Challenge</title>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
@@ -34,7 +34,7 @@
 </head>
 <body>
 
-    <div id="loading">🚀 READY? <br>LET'S START! 🍔</div>
+    <div id="loading">🍔 Выбираем 15 случайных бургеров из 30... <br>Приготовься!</div>
     
     <video id="video-hidden" autoplay playsinline></video>
     <canvas id="game-canvas"></canvas>
@@ -43,7 +43,7 @@
         <div id="stats">Score: <span id="score-val">0</span></div>
         <div id="lives">❤️❤️❤️</div>
         <div id="question-container">
-            <p id="question-text">Загрузка...</p>
+            <p id="question-text">Загрузка задания...</p>
         </div>
     </div>
 
@@ -76,6 +76,7 @@
         const img = new Image(); img.src = src; return img;
     });
 
+    // Банк из 30 вопросов
     const questionPool = [
         { q: "I ___ a red ball", a: "have got" }, { q: "She ___ a cat", a: "has got" },
         { q: "They ___ a big house", a: "have got" }, { q: "He ___ a blue bike", a: "has got" },
@@ -91,37 +92,38 @@
         { q: "They ___ a funny dog", a: "have got" }, { q: "She ___ pink shoes", a: "has got" },
         { q: "Monkeys ___ bananas", a: "have got" }, { q: "He ___ a red apple", a: "has got" },
         { q: "You ___ a big bag", a: "have got" }, { q: "The tree ___ green leaves", a: "has got" },
-        { q: "I ___ a secret", a: "have got" }, { q: "My mom ___ a flower", a: "has got" },
-        { q: "Spiders ___ eight legs", a: "have got" }, { q: "An orange ___ vitamins", a: "has got" },
-        { q: "The boys ___ a football", a: "have got" }, { q: "This room ___ a window", a: "has got" },
-        { q: "We ___ a teacher", a: "have got" }, { q: "The cat ___ white paws", a: "has got" },
-        { q: "I ___ ten fingers", a: "have got" }, { q: "Summer ___ hot days", a: "has got" },
-        { q: "Giraffes ___ long necks", a: "have got" }, { q: "A book ___ pages", a: "has got" },
-        { q: "They ___ a new game", a: "have got" }, { q: "The pirate ___ a map", a: "has got" },
-        { q: "He ___ a cold", a: "has got" }, { q: "Birds ___ a nest", a: "have got" },
-        { q: "My friend ___ a robot", a: "has got" }, { q: "You ___ a phone", a: "have got" },
-        { q: "She ___ a brother", a: "has got" }, { q: "The park ___ a slide", a: "has got" },
-        { q: "I ___ a question", a: "have got" }, { q: "We ___ a big TV", a: "have got" }
+        { q: "I ___ a secret", a: "have got" }, { q: "My mom ___ a flower", a: "has got" }
     ];
 
     let sessionTasks = [];
 
     function initGame() {
-        sessionTasks = [...questionPool].sort(() => 0.5 - Math.random()).slice(0, 15);
-        currentTaskIndex = 0; score = 0; lives = 3;
+        // Выбираем 15 случайных из 30
+        sessionTasks = [...questionPool]
+            .sort(() => 0.5 - Math.random())
+            .slice(0, 15);
+        
+        currentTaskIndex = 0; 
+        score = 0; 
+        lives = 3;
         activeBurgers = [];
-        updateUI(); nextTask();
+        
+        updateUI(); 
+        nextTask();
         gameActive = true;
         document.getElementById('loading').style.display = 'none';
     }
 
     function updateUI() {
-        scoreVal.textContent = score; // Прямое обновление текста баллов
+        scoreVal.textContent = score;
         livesEl.innerText = "❤️".repeat(lives);
     }
 
     function nextTask() {
-        if (currentTaskIndex >= 15) { endGame(true); return; }
+        if (currentTaskIndex >= sessionTasks.length) { 
+            endGame(true); 
+            return; 
+        }
         questionEl.innerText = sessionTasks[currentTaskIndex].q.replace("___", "______");
         spawnBurgers();
     }
@@ -136,7 +138,7 @@
             activeBurgers.push({
                 x: (canvas.width / 4) * (i + 1),
                 y: -200 - (Math.random() * 400),
-                speed: 2.2 + Math.random() * 1.3, // СКОРОСТЬ ЧУТЬ ВЫШЕ
+                speed: 2.3 + Math.random() * 1.2, // Умеренная скорость
                 type: type,
                 img: burgerImages[Math.floor(Math.random() * burgerImages.length)],
                 size: 200
@@ -216,7 +218,7 @@
                 if (b.type === sessionTasks[currentTaskIndex].a) {
                     score += 10; 
                     currentTaskIndex++; 
-                    updateUI(); // Обновляем баллы в UI сразу
+                    updateUI(); 
                     nextTask();
                 } else {
                     loseLife();
@@ -247,7 +249,7 @@
 
     function endGame(win) {
         gameActive = false;
-        alert(win ? `GREAT! Final Score: ${score}` : `GAME OVER. Final Score: ${score}`);
+        alert(win ? `EXCELLENT! Final Score: ${score}` : `GAME OVER. Final Score: ${score}`);
         location.reload();
     }
 
